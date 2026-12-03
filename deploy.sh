@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PocketShip: deploy a static site to AWS Amplify Hosting from AWS CloudShell
+# Deploy a static site to AWS Amplify Hosting from AWS CloudShell
 # (or any shell with AWS CLI v2). No laptop, no local setup, no Git integration needed.
 #
 # Usage:  bash deploy.sh [app-name] [site-dir] [branch]
@@ -22,7 +22,7 @@ APP_ID=$(aws amplify list-apps --max-results 100 \
   --query "apps[?name=='$APP_NAME'].appId" --output text | tr '\t' '\n' | grep -v '^None$' | head -n 1 || true)
 if [ -z "$APP_ID" ]; then
   APP_ID=$(aws amplify create-app --name "$APP_NAME" --platform WEB \
-    --description "Shipped with PocketShip" --query app.appId --output text)
+    --description "Deployed from AWS CloudShell" --query app.appId --output text)
   echo "      created $APP_ID"
 else
   echo "      reusing $APP_ID"

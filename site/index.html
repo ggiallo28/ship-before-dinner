@@ -2,219 +2,428 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PocketShip: ship to AWS Amplify from your phone</title>
-<meta name="description" content="Ship a live web app on AWS Amplify Hosting from a phone. One paste in AWS CloudShell, no laptop, no local setup.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23101623'/%3E%3Cpath d='M9 21l7-12 7 12z' fill='%23ffb454'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Piacere: swipe, match, meet</title>
+<meta name="description" content="Swipe-to-match hiring. When a company and a candidate both say yes, the intro call gets scheduled on the spot.">
+<meta name="theme-color" content="#161e2d">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
   :root {
-    --bg: #0b101b; --panel: #121a2a; --panel-2: #172135; --line: #24314b;
-    --text: #e9eef8; --muted: #9aa8c2; --accent: #ffb454; --ok: #6fe0b0; --code: #0a0e17;
-    --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
-    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --ink: #161e2d; --squid: #232f3e; --panel: #2c3a4d; --line: #3b4b61; --text: #ffffff; --muted: #aab7c4;
+    --orange: #ff9900; --orange-2: #ffb84d; --teal: #00c2d1; --yes: #2bd98e; --no: #ff5d6c;
+    --sans: "Amazon Ember", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   }
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
-  a { color: var(--accent); }
-  .wrap { max-width: 880px; margin: 0 auto; padding: 0 20px; }
-  header { padding: 22px 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .brand { font: 700 15px/1 var(--mono); letter-spacing: .02em; display: flex; align-items: center; gap: 10px; }
-  .brand i { width: 0; height: 0; border-left: 8px solid transparent; border-right: 8px solid transparent; border-bottom: 14px solid var(--accent); }
-  header a { font: 14px var(--mono); text-decoration: none; }
-  .hero { padding: 34px 0 30px; }
-  .eyebrow { font: 13px var(--mono); color: var(--accent); letter-spacing: .08em; text-transform: uppercase; }
-  h1 { font-size: clamp(34px, 8vw, 62px); line-height: 1.04; letter-spacing: -.025em; margin: 14px 0 18px; }
-  h1 em { font-style: normal; color: var(--accent); }
-  .lede { font-size: clamp(17px, 2.6vw, 20px); color: var(--muted); max-width: 60ch; margin: 0; }
-  .lede b { color: var(--text); font-weight: 600; }
-  .stamp { margin-top: 26px; border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 14px 16px; display: grid; gap: 4px; font: 13px/1.5 var(--mono); color: var(--muted); }
-  .stamp .live { color: var(--ok); display: flex; align-items: center; gap: 8px; font-weight: 600; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 rgba(111,224,176,.6); animation: pulse 2s infinite; }
-  @keyframes pulse { 70% { box-shadow: 0 0 0 9px rgba(111,224,176,0); } 100% { box-shadow: 0 0 0 0 rgba(111,224,176,0); } }
-  @media (prefers-reduced-motion: reduce) { .dot { animation: none; } html { scroll-behavior: auto; } }
-  section { padding: 34px 0; border-top: 1px solid var(--line); }
-  h2 { font-size: 24px; letter-spacing: -.01em; margin: 0 0 6px; }
-  .sub { color: var(--muted); margin: 0 0 20px; max-width: 62ch; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
-  .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
-  .tabs button { font: 600 14px var(--sans); color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 9px 14px; cursor: pointer; }
-  .tabs button[aria-selected="true"] { color: #1a1204; background: var(--accent); border-color: var(--accent); }
-  .fields { display: grid; gap: 12px; grid-template-columns: 1fr; }
-  @media (min-width: 640px) { .fields.two { grid-template-columns: 1fr 1fr; } }
-  label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
-  input { font: 15px var(--mono); color: var(--text); background: var(--code); border: 1px solid var(--line); border-radius: 9px; padding: 11px 12px; width: 100%; }
-  input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .out { margin-top: 16px; position: relative; }
-  pre { margin: 0; background: var(--code); border: 1px solid var(--line); border-radius: 12px; padding: 16px; padding-top: 50px; overflow-x: auto; font: 13px/1.65 var(--mono); color: #cfe0ff; white-space: pre; }
-  .copy { position: absolute; top: 10px; right: 10px; font: 600 13px var(--sans); color: #1a1204; background: var(--accent); border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
-  .copy.done { background: var(--ok); }
-  .hint { font-size: 13px; color: var(--muted); margin: 12px 0 0; }
-  .flow { display: grid; gap: 10px; grid-template-columns: 1fr; counter-reset: s; }
-  @media (min-width: 760px) { .flow { grid-template-columns: repeat(4, 1fr); } }
-  .step { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; counter-increment: s; }
-  .step::before { content: "0" counter(s); font: 700 12px var(--mono); color: var(--accent); letter-spacing: .08em; }
-  .step h3 { font-size: 16px; margin: 6px 0 4px; }
-  .step p { margin: 0; font-size: 14px; color: var(--muted); }
-  .step code, li code, p code { font: 12.5px var(--mono); color: #cfe0ff; background: var(--code); padding: 1px 5px; border-radius: 5px; }
-  .why { display: grid; gap: 10px; grid-template-columns: 1fr; padding: 0; margin: 0; list-style: none; }
-  @media (min-width: 640px) { .why { grid-template-columns: 1fr 1fr; } }
-  .why li { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; font-size: 15px; color: var(--muted); }
-  .why b { color: var(--text); display: block; margin-bottom: 2px; }
-  .story { font-size: 17px; color: var(--muted); max-width: 64ch; }
-  .story b { color: var(--text); font-weight: 600; }
-  footer { border-top: 1px solid var(--line); padding: 26px 0 50px; font: 13px var(--mono); color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px 18px; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body { margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #2a3a52 0%, var(--ink) 60%); color: var(--text); font: 16px/1.45 var(--sans); -webkit-font-smoothing: antialiased; overscroll-behavior: none; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+  button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--orange-2); outline-offset: 2px; }
+  .app { max-width: 440px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px 12px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 22px; letter-spacing: -.02em; }
+  .brand i { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(135deg, var(--orange), #ff6a3d); display: grid; place-content: center; }
+  .brand i::before { content: ""; width: 12px; height: 12px; border-radius: 50%; border: 3px solid #161e2d; box-shadow: 7px 0 0 -3px var(--orange), 7px 0 0 0 #161e2d; transform: translateX(-3px); }
+  .brand span { color: var(--orange); }
+  .pill { font-size: 12.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; }
+  [hidden] { display: none !important; }
+
+  /* onboarding */
+  .hero h1 { font-size: 40px; line-height: 1.02; letter-spacing: -.03em; margin: 18px 0 10px; }
+  .hero h1 em { font-style: normal; color: var(--orange); }
+  .hero p { color: var(--muted); margin: 0 0 20px; font-size: 17px; }
+  .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .sides button { border: 2px solid var(--line); background: var(--squid); border-radius: 16px; padding: 16px 12px; text-align: left; }
+  .sides button b { display: block; font-size: 17px; }
+  .sides button small { color: var(--muted); }
+  .sides button[aria-pressed="true"] { border-color: var(--orange); background: #33281a; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
+  input[type=text] { width: 100%; background: var(--squid); border: 1px solid var(--line); border-radius: 12px; color: var(--text); padding: 13px 12px; font: inherit; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid var(--line); border-radius: 999px; padding: 8px 12px; font-size: 14px; background: var(--squid); }
+  .chip[aria-pressed="true"] { background: var(--orange); border-color: var(--orange); color: #1b1300; font-weight: 700; }
+  .cta { width: 100%; margin-top: 20px; background: linear-gradient(135deg, var(--orange), #ff7a1a); color: #1b1300; font-weight: 800; font-size: 18px; border-radius: 16px; padding: 16px; box-shadow: 0 10px 30px rgba(255,153,0,.28); }
+  .cta:disabled { opacity: .45; box-shadow: none; }
+  .fine { color: var(--muted); font-size: 12.5px; margin-top: 14px; text-align: center; }
+  .fine a { color: var(--orange-2); }
+
+  /* deck */
+  .deck { position: relative; flex: 1; min-height: 430px; margin: 4px 0 12px; }
+  .card { position: absolute; inset: 0; border-radius: 24px; background: linear-gradient(180deg, #2f3f55 0%, var(--squid) 55%); border: 1px solid var(--line); padding: 20px; display: flex; flex-direction: column; box-shadow: 0 24px 50px rgba(0,0,0,.45); transition: transform .28s ease, opacity .28s ease; touch-action: pan-y; user-select: none; will-change: transform; overflow: hidden; }
+  .card.back { transform: scale(.95) translateY(14px); opacity: .6; pointer-events: none; }
+  .card .top { display: flex; align-items: center; gap: 14px; }
+  .avatar { width: 68px; height: 68px; border-radius: 20px; display: grid; place-content: center; font-weight: 800; font-size: 26px; color: #101622; flex: none; }
+  .card h2 { margin: 0; font-size: 23px; letter-spacing: -.01em; line-height: 1.15; }
+  .card .where { color: var(--muted); font-size: 14px; }
+  .card .title { margin: 18px 0 6px; font-size: 19px; font-weight: 700; color: var(--orange-2); }
+  .card .pitch { color: #dbe4ee; margin: 0 0 14px; font-size: 16px; }
+  .card .chips { margin-top: auto; }
+  .card .chip { background: #1b2535; font-size: 13.5px; padding: 6px 11px; }
+  .card .chip.hit { border-color: var(--teal); color: var(--teal); font-weight: 700; }
+  .fit { margin-top: 14px; display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--muted); }
+  .bar { flex: 1; height: 8px; border-radius: 99px; background: #1b2535; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--teal), var(--yes)); border-radius: 99px; }
+  .stamp { position: absolute; top: 26px; padding: 6px 12px; border: 4px solid; border-radius: 10px; font-weight: 900; font-size: 24px; letter-spacing: .06em; opacity: 0; pointer-events: none; }
+  .stamp.y { left: 18px; color: var(--yes); transform: rotate(-14deg); }
+  .stamp.n { right: 18px; color: var(--no); transform: rotate(14deg); }
+  .actions { display: flex; justify-content: center; gap: 26px; padding: 4px 0 6px; }
+  .round { width: 70px; height: 70px; border-radius: 50%; background: var(--squid); border: 2px solid var(--line); display: grid; place-content: center; box-shadow: 0 10px 24px rgba(0,0,0,.35); }
+  .round svg { width: 30px; height: 30px; }
+  .round.no { color: var(--no); border-color: rgba(255,93,108,.5); }
+  .round.yes { color: #1b1300; background: linear-gradient(135deg, var(--orange), #ff7a1a); border-color: transparent; width: 82px; height: 82px; }
+  .round:active { transform: scale(.93); }
+  .hint { text-align: center; color: var(--muted); font-size: 13px; margin: 2px 0 8px; }
+  .empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; color: var(--muted); gap: 12px; padding: 20px; }
+  .empty b { color: var(--text); font-size: 20px; }
+  .ghost { border: 1px solid var(--line); border-radius: 12px; padding: 11px 16px; background: var(--squid); }
+
+  /* nav */
+  nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: var(--squid); border: 1px solid var(--line); border-radius: 18px; padding: 6px; margin-top: auto; }
+  nav button { border-radius: 13px; padding: 10px 4px; font-size: 14px; color: var(--muted); font-weight: 600; }
+  nav button[aria-current="page"] { background: #33281a; color: var(--orange); }
+  .count { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 99px; background: var(--orange); color: #1b1300; font-size: 12px; font-weight: 800; margin-left: 4px; }
+
+  /* lists */
+  .view h3 { font-size: 22px; margin: 6px 2px 4px; letter-spacing: -.01em; }
+  .view .sub { color: var(--muted); margin: 0 2px 14px; font-size: 14.5px; }
+  .call { background: var(--squid); border: 1px solid var(--line); border-radius: 18px; padding: 14px; margin-bottom: 10px; }
+  .call .top { display: flex; gap: 12px; align-items: center; }
+  .call .avatar { width: 48px; height: 48px; border-radius: 14px; font-size: 18px; }
+  .call b { display: block; }
+  .call small { color: var(--muted); }
+  .when { margin: 12px 0 10px; font-weight: 700; color: var(--orange-2); }
+  .links { display: flex; gap: 8px; flex-wrap: wrap; }
+  .links a, .links button { font-size: 13.5px; border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; color: var(--text); text-decoration: none; background: #1b2535; }
+  .me { background: var(--squid); border: 1px solid var(--line); border-radius: 18px; padding: 16px; }
+  .me p { margin: 4px 0 12px; color: var(--muted); }
+
+  /* match overlay */
+  .overlay { position: fixed; inset: 0; background: rgba(12,17,27,.94); display: grid; place-items: center; padding: 20px; z-index: 10; overflow: auto; }
+  .sheet { width: 100%; max-width: 400px; text-align: center; }
+  .match-title { font-size: 44px; font-weight: 900; letter-spacing: -.03em; line-height: 1; background: linear-gradient(90deg, var(--orange), #ffd08a, var(--teal)); -webkit-background-clip: text; background-clip: text; color: transparent; margin: 14px 0 8px; }
+  .pair { display: flex; justify-content: center; }
+  .pair .avatar { width: 92px; height: 92px; border-radius: 50%; font-size: 32px; border: 4px solid var(--ink); }
+  .pair .avatar + .avatar { margin-left: -20px; }
+  .sheet p { color: #dbe4ee; margin: 0 0 14px; }
+  .sheet .chips { justify-content: center; margin-bottom: 18px; }
+  .sheet .chip { border-color: var(--teal); color: var(--teal); background: transparent; font-weight: 700; }
+  .slots { display: grid; gap: 8px; }
+  .slot { background: var(--squid); border: 1px solid var(--line); border-radius: 14px; padding: 14px; font-weight: 700; text-align: left; display: flex; justify-content: space-between; }
+  .slot span { color: var(--muted); font-weight: 400; }
+  .slot:active { border-color: var(--orange); }
+  .later { color: var(--muted); margin-top: 14px; text-decoration: underline; font-size: 14px; }
+  .booked { background: #17322b; border: 1px solid var(--yes); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+  .booked b { color: var(--yes); display: block; font-size: 18px; margin-bottom: 4px; }
+  .confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 11; }
+  .confetti i { position: absolute; top: -12px; width: 9px; height: 14px; border-radius: 2px; animation: fall 1.6s ease-in forwards; }
+  @keyframes fall { to { transform: translateY(105vh) rotate(540deg); opacity: .9; } }
+  @media (prefers-reduced-motion: reduce) { .confetti { display: none; } .card { transition: none; } }
+  .toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); background: #0d131d; border: 1px solid var(--line); color: var(--text); padding: 10px 16px; border-radius: 999px; font-size: 14px; z-index: 9; white-space: nowrap; }
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="app">
   <header>
-    <div class="brand"><i aria-hidden="true"></i>PocketShip</div>
-    <a href="https://github.com/ggiallo28/ship-before-dinner">GitHub repo</a>
+    <div class="brand"><i aria-hidden="true"></i>Piacere<span>.</span></div>
+    <div class="pill" id="pill">Demo, fictional profiles</div>
   </header>
 
-  <main>
-    <div class="hero">
-      <div class="eyebrow">AWS Amplify Hosting, from a phone</div>
-      <h1>No laptop.<br>Still <em>shipped.</em></h1>
-      <p class="lede">PocketShip puts a web app live on <b>AWS Amplify</b> with one paste in <b>AWS CloudShell</b>. Nothing to install, nothing to configure, no Git integration to click through. If you can open a browser, you can ship.</p>
-      <div class="stamp" id="stamp" aria-live="polite">
-        <div class="live"><span class="dot" aria-hidden="true"></span><span id="stamp-head">This page shipped itself this way</span></div>
-        <div id="stamp-body">Reading deploy record…</div>
-      </div>
+  <!-- onboarding -->
+  <section id="onboard" class="hero" hidden>
+    <h1>Swipe. Match.<br><em>Meet.</em></h1>
+    <p>Hiring without the inbox. When a company and a candidate both say yes, the intro call is booked on the spot.</p>
+    <div class="sides">
+      <button type="button" id="side-seeker" aria-pressed="true"><b>I'm looking</b><small>Show me companies</small></button>
+      <button type="button" id="side-company" aria-pressed="false"><b>I'm hiring</b><small>Show me people</small></button>
     </div>
+    <label for="f-name" id="l-name">Your name</label>
+    <input type="text" id="f-name" maxlength="40" autocomplete="off">
+    <label for="f-title" id="l-title">What you do</label>
+    <input type="text" id="f-title" maxlength="60" autocomplete="off">
+    <label id="l-skills">Your skills (pick 2 to 5)</label>
+    <div class="chips" id="f-skills"></div>
+    <button class="cta" id="start" type="button">Start swiping</button>
+    <p class="fine">Your profile and matches stay in this browser. <a href="https://github.com/ggiallo28/ship-before-dinner">Source on GitHub</a></p>
+  </section>
 
-    <section id="generator">
-      <h2>Get your command</h2>
-      <p class="sub">Name your app, copy the command, paste it into CloudShell. A minute later you have a live <code>amplifyapp.com</code> URL.</p>
-      <div class="card">
-        <div class="tabs" role="tablist" aria-label="What to ship">
-          <button role="tab" id="tab-starter" aria-selected="true" aria-controls="panel">Start from a blank page</button>
-          <button role="tab" id="tab-repo" aria-selected="false" aria-controls="panel">Ship my GitHub repo</button>
-        </div>
-        <div id="panel" role="tabpanel">
-          <div class="fields two">
-            <label>App name
-              <input id="f-name" value="my-first-ship" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40">
-            </label>
-            <label id="l-repo" hidden>Public GitHub repo (user/repo)
-              <input id="f-repo" placeholder="octocat/my-site" autocomplete="off" autocapitalize="off" spellcheck="false">
-            </label>
-            <label id="l-dir" hidden>Folder with index.html (blank for repo root)
-              <input id="f-dir" placeholder="site" autocomplete="off" autocapitalize="off" spellcheck="false">
-            </label>
-          </div>
-          <div class="out">
-            <button class="copy" id="copy" type="button">Copy</button>
-            <pre id="cmd" tabindex="0" aria-label="Command to paste in AWS CloudShell"></pre>
-          </div>
-          <p class="hint">Open <a href="https://console.aws.amazon.com/cloudshell/home" target="_blank" rel="noopener">AWS CloudShell</a> (browser or the AWS Console mobile app), paste, press Enter. Run the same command again to redeploy.</p>
-        </div>
-      </div>
-    </section>
+  <!-- discover -->
+  <section id="discover" hidden style="display:flex;flex-direction:column;flex:1">
+    <div class="deck" id="deck"></div>
+    <div class="actions">
+      <button class="round no" id="btn-no" type="button" aria-label="Pass"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button class="round yes" id="btn-yes" type="button" aria-label="Interested"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.200 3 4.500 6.600 4.500c2 0 3.600 1 5.400 3 1.800-2 3.400-3 5.400-3 3.600 0 5.700 3.700 4.200 7.200C19.500 16.400 12 21 12 21z"/></svg></button>
+    </div>
+    <p class="hint">Swipe right if you'd take the call, left to pass</p>
+  </section>
 
-    <section id="how">
-      <h2>What the command does</h2>
-      <p class="sub">One small Bash script, <code>deploy.sh</code>, drives the Amplify Hosting API. CloudShell already has the AWS CLI and your credentials, so there is no setup step.</p>
-      <div class="flow">
-        <div class="step"><h3>Find or create</h3><p>Looks up the Amplify app by name, or runs <code>create-app</code> and <code>create-branch</code>.</p></div>
-        <div class="step"><h3>Package</h3><p>Zips your folder and adds a <code>build.json</code> deploy record.</p></div>
-        <div class="step"><h3>Upload</h3><p><code>create-deployment</code> returns a one-time upload URL. The zip goes straight there.</p></div>
-        <div class="step"><h3>Go live</h3><p><code>start-deployment</code>, wait for <code>SUCCEED</code>, print the HTTPS URL.</p></div>
-      </div>
-    </section>
+  <!-- calls -->
+  <section id="calls" class="view" hidden style="flex:1">
+    <h3>Intro calls</h3>
+    <p class="sub">Every mutual yes ends here, with a time on the calendar.</p>
+    <div id="calls-list"></div>
+  </section>
 
-    <section id="why">
-      <h2>Who this is for</h2>
-      <ul class="why">
-        <li><b>Workshops and classrooms</b>Every student ships in the first five minutes, whatever device they brought.</li>
-        <li><b>Locked-down or borrowed machines</b>No installs, no access keys on disk. CloudShell holds the session.</li>
-        <li><b>Fixes on the go</b>Edit a file, rerun one command, the same URL updates.</li>
-        <li><b>First contact with Amplify</b>See a real deploy before learning the full toolchain.</li>
-      </ul>
-    </section>
+  <!-- profile -->
+  <section id="profile" class="view" hidden style="flex:1">
+    <h3>Your profile</h3>
+    <p class="sub">A match needs at least two skills in common, and a yes from both sides.</p>
+    <div class="me" id="me"></div>
+  </section>
 
-    <section id="story">
-      <h2>Why it exists</h2>
-      <p class="story">The re:Invent 2026 hackathon <b>"Ship it before dinner"</b> gave everyone 60 minutes and one rule: use AWS Amplify, be live at the buzzer. The rules said to bring a laptop. <b>I had a phone.</b> So the constraint became the project: the terminal is AWS CloudShell on the phone, the code was pair-written with an AI assistant in a chat window, and Amplify Hosting does the rest. The page you are reading went live through the exact script it hands you.</p>
-    </section>
-  </main>
-
-  <footer>
-    <span>PocketShip</span>
-    <span>Built at AWS re:Invent 2026, Las Vegas</span>
-    <a href="https://github.com/ggiallo28/ship-before-dinner">Source and deploy.sh</a>
-  </footer>
+  <nav id="nav" hidden aria-label="Sections">
+    <button type="button" data-view="discover">Discover</button>
+    <button type="button" data-view="calls">Calls<span class="count" id="count" hidden>0</span></button>
+    <button type="button" data-view="profile">Profile</button>
+  </nav>
 </div>
+<div id="overlay" class="overlay" hidden role="dialog" aria-modal="true" aria-label="It's a match"></div>
 
 <script>
 (function () {
-  var KIT = 'https://github.com/ggiallo28/ship-before-dinner.git';
+  'use strict';
+  var SKILLS = ['AWS', 'Serverless', 'Kubernetes', 'Terraform', 'Python', 'TypeScript', 'React', 'Data engineering', 'GenAI / ML', 'Security', 'DevOps', 'Product', 'Design', 'Sales'];
+  var COMPANIES = [
+    { id: 'c1', name: 'Tessera Cloud', title: 'Senior Cloud Engineer', where: 'Remote, EU', skills: [0, 3, 2, 10], pitch: 'Platform team of 8. You own the landing zone for 40 product squads.' },
+    { id: 'c2', name: 'Quillstack', title: 'Full-stack Developer', where: 'Hybrid, Milan', skills: [5, 6, 1, 0], pitch: 'Seed-stage writing tool. Your code is in production in week one.' },
+    { id: 'c3', name: 'Brightforge AI', title: 'GenAI Engineer', where: 'Remote, US', skills: [8, 4, 0, 1], pitch: 'Agents for industrial maintenance. Small team, paying customers.' },
+    { id: 'c4', name: 'Lumen Harbor', title: 'Data Engineer', where: 'On-site, Lisbon', skills: [7, 4, 0, 3], pitch: 'Shipping analytics for 200 ports. A petabyte lakehouse and a team of five.' },
+    { id: 'c5', name: 'Pinecrest Security', title: 'Cloud Security Engineer', where: 'Remote, worldwide', skills: [9, 0, 3, 10], pitch: 'We audit multi-account setups. You will see everything that can go wrong.' },
+    { id: 'c6', name: 'Orbitkind', title: 'Product Manager, Dev Tools', where: 'Hybrid, Berlin', skills: [11, 12, 5, 0], pitch: 'A CLI used by 30,000 developers. You talk to users every week.' },
+    { id: 'c7', name: 'Marlowe & Finch', title: 'Solutions Engineer', where: 'Remote, UK', skills: [13, 0, 11, 1], pitch: 'Half demos, half architecture. One customer trip a month.' },
+    { id: 'c8', name: 'Cinderpath', title: 'Platform Engineer', where: 'Remote, EU', skills: [2, 10, 3, 4], pitch: 'Kubernetes for game studios. On-call is shared and paid.' }
+  ];
+  var PEOPLE = [
+    { id: 'p1', name: 'Priya N.', title: 'Cloud Engineer, 6 years', where: 'Open to remote', skills: [0, 3, 2, 10], pitch: 'Moved 120 services to a multi-account AWS setup. Wants a platform team.' },
+    { id: 'p2', name: 'Mateo R.', title: 'Full-stack Developer, 4 years', where: 'Madrid or remote', skills: [5, 6, 1, 0], pitch: 'Built a booking app used by 300 clinics. Likes small teams.' },
+    { id: 'p3', name: 'Aiko T.', title: 'ML Engineer, 5 years', where: 'Remote, any timezone', skills: [8, 4, 7, 0], pitch: 'Shipped retrieval and agent systems to production. Writes the evals first.' },
+    { id: 'p4', name: 'Kwame O.', title: 'Security Engineer, 8 years', where: 'London, hybrid', skills: [9, 0, 3, 2], pitch: 'Ran incident response for a bank. Now wants to build guardrails.' },
+    { id: 'p5', name: 'Lena F.', title: 'Product Designer, 7 years', where: 'Berlin', skills: [12, 11, 6, 5], pitch: 'Designs developer tools and prototypes in code.' },
+    { id: 'p6', name: 'Omar H.', title: 'Data Engineer, 3 years', where: 'Open to relocate', skills: [7, 4, 0, 1], pitch: 'Cut a nightly pipeline from 6 hours to 40 minutes.' },
+    { id: 'p7', name: 'Sofia B.', title: 'Solutions Architect, 9 years', where: 'Milan or remote', skills: [0, 1, 13, 11], pitch: 'Runs customer workshops and likes the whiteboard part best.' },
+    { id: 'p8', name: 'Jonas W.', title: 'DevOps Engineer, 5 years', where: 'Remote, EU', skills: [10, 2, 3, 4], pitch: 'Keeps 60 clusters boring. Automates anything done twice.' }
+  ];
+  var DEFAULTS = {
+    seeker: { name: 'Alex', title: 'Cloud Engineer', skills: [0, 3, 1, 4] },
+    company: { name: 'Acme Robotics', title: 'Hiring: Cloud Engineer', skills: [0, 3, 2, 10] }
+  };
+  var KEY = 'piacere.v1';
+  var state = load();
+  var draft = { side: 'seeker', skills: DEFAULTS.seeker.skills.slice() };
+  var view = 'discover';
   var $ = function (id) { return document.getElementById(id); };
-  var mode = 'starter';
 
-  function cleanName(s) { return (s || '').toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'my-first-ship'; }
-  function cleanPath(s) { return (s || '').replace(/[^a-zA-Z0-9_.\/-]/g, '').replace(/\.\.+/g, '.').replace(/^\/+|\/+$/g, ''); }
-
-  function build() {
-    var name = cleanName($('f-name').value);
-    var lines = ['cd ~ && rm -rf pocketship-kit && git clone --depth 1 ' + KIT + ' pocketship-kit'];
-    if (mode === 'starter') {
-      var page = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-        '<title>' + name + '</title><body style="font-family:system-ui;margin:12vh 8vw"><h1>' + name + ' is live</h1>' +
-        '<p>Shipped to AWS Amplify with PocketShip.</p>';
-      lines.push('mkdir -p ' + name + '-site');
-      lines.push("[ -f " + name + "-site/index.html ] || echo '" + page + "' > " + name + '-site/index.html');
-      lines.push('bash pocketship-kit/deploy.sh ' + name + ' ' + name + '-site');
-    } else {
-      var repo = cleanPath($('f-repo').value) || 'USER/REPO';
-      var dir = cleanPath($('f-dir').value);
-      lines.push('rm -rf ' + name + '-src && git clone --depth 1 https://github.com/' + repo + '.git ' + name + '-src');
-      lines.push('bash pocketship-kit/deploy.sh ' + name + ' ' + name + '-src' + (dir ? '/' + dir : ''));
+  function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+  function persist() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+  function h(tag, attrs, kids) {
+    var el = document.createElement(tag), k;
+    for (k in (attrs || {})) {
+      if (k === 'text') el.textContent = attrs[k];
+      else if (k === 'on') { for (var ev in attrs.on) el.addEventListener(ev, attrs.on[ev]); }
+      else el.setAttribute(k, attrs[k]);
     }
-    $('cmd').textContent = lines.join('\n');
+    (kids || []).forEach(function (c) { if (c) el.appendChild(c); });
+    return el;
   }
-
-  function setMode(m) {
-    mode = m;
-    $('tab-starter').setAttribute('aria-selected', String(m === 'starter'));
-    $('tab-repo').setAttribute('aria-selected', String(m === 'repo'));
-    $('l-repo').hidden = m !== 'repo';
-    $('l-dir').hidden = m !== 'repo';
-    build();
+  function initials(name) { return name.split(/\s+/).map(function (w) { return w.charAt(0); }).join('').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || '?'; }
+  var GRADS = ['#ff9900,#ffd08a', '#00c2d1,#7df0e0', '#ffb84d,#ff7a59', '#8fd3ff,#00a1c9', '#ffd08a,#ff9900', '#7df0e0,#2bd98e'];
+  function avatar(name, seed) {
+    var n = 0, s = seed || name, i; for (i = 0; i < s.length; i++) n += s.charCodeAt(i);
+    return h('div', { class: 'avatar', style: 'background:linear-gradient(135deg,' + GRADS[n % GRADS.length] + ')', 'aria-hidden': 'true', text: initials(name) });
   }
+  function pool() { return state.side === 'company' ? PEOPLE : COMPANIES; }
+  function common(p) { return p.skills.filter(function (s) { return state.me.skills.indexOf(s) !== -1; }); }
+  function queue() { return pool().filter(function (p) { return !state.seen[p.id]; }); }
 
-  $('tab-starter').addEventListener('click', function () { setMode('starter'); });
-  $('tab-repo').addEventListener('click', function () { setMode('repo'); });
-  ['f-name', 'f-repo', 'f-dir'].forEach(function (id) { $(id).addEventListener('input', build); });
-
-  $('copy').addEventListener('click', function () {
-    var text = $('cmd').textContent, btn = $('copy');
-    function ok() { btn.textContent = 'Copied'; btn.classList.add('done'); setTimeout(function () { btn.textContent = 'Copy'; btn.classList.remove('done'); }, 1800); }
-    function fallback() {
-      var r = document.createRange(); r.selectNodeContents($('cmd'));
-      var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
-      try { if (document.execCommand('copy')) ok(); } catch (e) {}
-    }
-    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(ok, fallback); } else { fallback(); }
+  // ---------- onboarding ----------
+  function renderOnboard() {
+    var side = draft.side, d = DEFAULTS[side];
+    $('side-seeker').setAttribute('aria-pressed', String(side === 'seeker'));
+    $('side-company').setAttribute('aria-pressed', String(side === 'company'));
+    $('l-name').textContent = side === 'seeker' ? 'Your name' : 'Company name';
+    $('l-title').textContent = side === 'seeker' ? 'What you do' : 'Role you are hiring for';
+    $('l-skills').textContent = (side === 'seeker' ? 'Your skills' : 'Skills you need') + ' (pick 2 to 5)';
+    if (!$('f-name').dataset.touched) $('f-name').value = d.name;
+    if (!$('f-title').dataset.touched) $('f-title').value = d.title;
+    var box = $('f-skills'); box.textContent = '';
+    SKILLS.forEach(function (s, i) {
+      box.appendChild(h('button', { class: 'chip', type: 'button', 'aria-pressed': String(draft.skills.indexOf(i) !== -1), text: s, on: { click: function () {
+        var at = draft.skills.indexOf(i);
+        if (at !== -1) draft.skills.splice(at, 1); else if (draft.skills.length < 5) draft.skills.push(i);
+        renderOnboard();
+      } } }));
+    });
+    $('start').disabled = draft.skills.length < 2 || !$('f-name').value.trim();
+  }
+  function setSide(s) { draft.side = s; draft.skills = DEFAULTS[s].skills.slice(); renderOnboard(); }
+  $('side-seeker').addEventListener('click', function () { setSide('seeker'); });
+  $('side-company').addEventListener('click', function () { setSide('company'); });
+  ['f-name', 'f-title'].forEach(function (id) { $(id).addEventListener('input', function () { $(id).dataset.touched = '1'; $('start').disabled = draft.skills.length < 2 || !$('f-name').value.trim(); }); });
+  $('start').addEventListener('click', function () {
+    state = { side: draft.side, me: { name: $('f-name').value.trim().slice(0, 40), title: $('f-title').value.trim().slice(0, 60), skills: draft.skills.slice() }, seen: {}, calls: [] };
+    persist(); view = 'discover'; render();
   });
 
-  build();
-
-  // Deploy record written by deploy.sh at ship time.
-  var BUZZER = Date.parse('2026-12-03T01:00:00Z'); // 5:00 PM PST, December 2, 2026
-  fetch('build.json', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (b) {
-    var t = new Date(b.deployedAt);
-    var when = t.toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
-    var mins = Math.round((BUZZER - t.getTime()) / 60000);
-    var head = 'This page shipped itself this way';
-    if (mins > 0 && mins <= 60) head += ', ' + mins + ' min before the buzzer';
-    $('stamp-head').textContent = head;
-    var via = b.shell === 'CloudShell' ? 'AWS CloudShell' : b.shell;
-    $('stamp-body').textContent = 'Last deploy ' + when + ' · via ' + via + ' · Amplify app ' + b.appId + ' · job ' + b.jobId + ' · ' + b.region + ' · commit ' + b.commit;
-  }).catch(function () {
-    $('stamp-body').textContent = 'Deploy record not available in this preview.';
+  // ---------- deck ----------
+  function cardEl(p, back) {
+    var hits = common(p);
+    var el = h('article', { class: 'card' + (back ? ' back' : ''), 'aria-label': p.name + ', ' + p.title }, [
+      h('div', { class: 'stamp y', text: 'YES' }), h('div', { class: 'stamp n', text: 'PASS' }),
+      h('div', { class: 'top' }, [avatar(p.name, p.id), h('div', {}, [h('h2', { text: p.name }), h('div', { class: 'where', text: p.where })])]),
+      h('div', { class: 'title', text: p.title }),
+      h('p', { class: 'pitch', text: p.pitch }),
+      h('div', { class: 'chips' }, p.skills.map(function (s) { return h('span', { class: 'chip' + (hits.indexOf(s) !== -1 ? ' hit' : ''), text: SKILLS[s] }); })),
+      h('div', { class: 'fit' }, [h('span', { text: hits.length + ' of ' + p.skills.length + ' skills in common' }), h('div', { class: 'bar' }, [h('i', { style: 'width:' + Math.round(hits.length / p.skills.length * 100) + '%' })])])
+    ]);
+    return el;
+  }
+  var busy = false;
+  function renderDeck() {
+    var deck = $('deck'), q = queue(); deck.textContent = '';
+    if (!q.length) {
+      deck.appendChild(h('div', { class: 'empty' }, [
+        h('b', { text: 'You have seen everyone' }),
+        h('span', { text: state.calls.length ? state.calls.length + ' intro call' + (state.calls.length === 1 ? '' : 's') + ' on your calendar.' : 'No matches this round. Try different skills.' }),
+        h('button', { class: 'ghost', type: 'button', text: 'Shuffle the deck again', on: { click: function () { state.seen = {}; persist(); renderDeck(); } } })
+      ]));
+      return;
+    }
+    if (q[1]) deck.appendChild(cardEl(q[1], true));
+    var top = cardEl(q[0], false); deck.appendChild(top); drag(top, q[0]);
+  }
+  function drag(el, p) {
+    var sx = 0, dx = 0, on = false, y = el.querySelector('.stamp.y'), n = el.querySelector('.stamp.n');
+    el.addEventListener('pointerdown', function (e) { if (busy) return; on = true; sx = e.clientX; dx = 0; el.style.transition = 'none'; try { el.setPointerCapture(e.pointerId); } catch (x) {} });
+    el.addEventListener('pointermove', function (e) {
+      if (!on) return; dx = e.clientX - sx;
+      el.style.transform = 'translateX(' + dx + 'px) rotate(' + (dx / 18) + 'deg)';
+      y.style.opacity = Math.max(0, Math.min(1, dx / 90)); n.style.opacity = Math.max(0, Math.min(1, -dx / 90));
+    });
+    function end() {
+      if (!on) return; on = false; el.style.transition = '';
+      if (Math.abs(dx) > 90) decide(dx > 0); else { el.style.transform = ''; y.style.opacity = 0; n.style.opacity = 0; }
+    }
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  }
+  function decide(yes) {
+    var q = queue(), p = q[0]; if (!p || busy) return; busy = true;
+    var el = $('deck').querySelector('.card:not(.back)');
+    if (el) {
+      el.querySelector(yes ? '.stamp.y' : '.stamp.n').style.opacity = 1;
+      el.style.transform = 'translateX(' + (yes ? 520 : -520) + 'px) rotate(' + (yes ? 24 : -24) + 'deg)'; el.style.opacity = 0;
+    }
+    setTimeout(function () {
+      busy = false; state.seen[p.id] = yes ? 'y' : 'n'; persist(); renderDeck();
+      // The other side says yes when at least two skills overlap.
+      if (yes && common(p).length >= 2) match(p);
+      else if (yes) toast('Saved. No mutual yes this time.');
+    }, 240);
+  }
+  $('btn-yes').addEventListener('click', function () { decide(true); });
+  $('btn-no').addEventListener('click', function () { decide(false); });
+  document.addEventListener('keydown', function (e) {
+    if (view !== 'discover' || !$('overlay').hidden || !state.me || /INPUT/.test(e.target.tagName)) return;
+    if (e.key === 'ArrowRight') decide(true); if (e.key === 'ArrowLeft') decide(false);
   });
+
+  // ---------- match and scheduling ----------
+  function slots() {
+    var out = [], d = new Date(), times = [[10, 0], [14, 30], [11, 0]], i = 0;
+    while (out.length < 3) {
+      d.setDate(d.getDate() + 1);
+      if (d.getDay() === 0 || d.getDay() === 6) continue;
+      var t = new Date(d); t.setHours(times[i][0], times[i][1], 0, 0); out.push(t.getTime()); i++;
+    }
+    return out;
+  }
+  function fmt(ts) { return new Date(ts).toLocaleString([], { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+  function match(p) {
+    var ov = $('overlay'), hits = common(p); ov.textContent = '';
+    var sheet = h('div', { class: 'sheet' }, [
+      h('div', { class: 'pair' }, [avatar(state.me.name, 'me'), avatar(p.name, p.id)]),
+      h('div', { class: 'match-title', text: "It's a match" }),
+      h('p', { text: 'You and ' + p.name + ' both said yes. You have this in common:' }),
+      h('div', { class: 'chips' }, hits.map(function (s) { return h('span', { class: 'chip', text: SKILLS[s] }); })),
+      h('p', { text: 'Pick a time for a 20 minute intro call:' }),
+      h('div', { class: 'slots' }, slots().map(function (ts) {
+        return h('button', { class: 'slot', type: 'button', on: { click: function () { book(p, ts); } } }, [document.createTextNode(fmt(ts)), h('span', { text: '20 min' })]);
+      })),
+      h('button', { class: 'later', type: 'button', text: 'Decide later', on: { click: function () { book(p, null); } } })
+    ]);
+    ov.appendChild(sheet); ov.hidden = false; confetti();
+    var first = sheet.querySelector('.slot'); if (first) first.focus();
+  }
+  function book(p, ts) {
+    state.calls = state.calls.filter(function (c) { return c.id !== p.id; });
+    state.calls.unshift({ id: p.id, ts: ts }); persist();
+    var ov = $('overlay');
+    if (ts === null) { ov.hidden = true; render(); return; }
+    ov.textContent = '';
+    ov.appendChild(h('div', { class: 'sheet' }, [
+      h('div', { class: 'booked' }, [h('b', { text: 'Intro call booked' }), document.createTextNode(p.name + ', ' + fmt(ts))]),
+      h('div', { class: 'links', style: 'justify-content:center;margin-bottom:18px' }, calLinks(p, ts)),
+      h('button', { class: 'cta', type: 'button', text: 'Keep swiping', on: { click: function () { ov.hidden = true; render(); } } })
+    ]));
+    render();
+  }
+  function stamp(ts) { return new Date(ts).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); }
+  function calLinks(p, ts) {
+    var title = 'Intro call: ' + state.me.name + ' and ' + p.name;
+    var details = p.title + '. Matched on Piacere: ' + common(p).map(function (s) { return SKILLS[s]; }).join(', ') + '.';
+    var end = ts + 20 * 60000;
+    var ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Piacere//EN', 'BEGIN:VEVENT', 'UID:' + p.id + '-' + ts + '@piacere', 'DTSTAMP:' + stamp(Date.now()), 'DTSTART:' + stamp(ts), 'DTEND:' + stamp(end), 'SUMMARY:' + title.replace(/[,;]/g, ' '), 'DESCRIPTION:' + details.replace(/[,;]/g, ' '), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    var g = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(title) + '&dates=' + stamp(ts) + '/' + stamp(end) + '&details=' + encodeURIComponent(details);
+    return [
+      h('a', { href: 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics), download: 'intro-call-' + p.id + '.ics', text: 'Add to calendar (.ics)' }),
+      h('a', { href: g, target: '_blank', rel: 'noopener', text: 'Google Calendar' })
+    ];
+  }
+  function confetti() {
+    var box = h('div', { class: 'confetti', 'aria-hidden': 'true' }), colors = ['#ff9900', '#ffd08a', '#00c2d1', '#2bd98e', '#ffffff'];
+    for (var i = 0; i < 46; i++) box.appendChild(h('i', { style: 'left:' + (Math.random() * 100) + '%;background:' + colors[i % colors.length] + ';animation-delay:' + (Math.random() * 0.5) + 's;transform:rotate(' + (Math.random() * 360) + 'deg)' }));
+    document.body.appendChild(box); setTimeout(function () { box.remove(); }, 2400);
+  }
+  var toastT;
+  function toast(msg) {
+    var old = document.querySelector('.toast'); if (old) old.remove();
+    var t = h('div', { class: 'toast', role: 'status', text: msg }); document.body.appendChild(t);
+    clearTimeout(toastT); toastT = setTimeout(function () { t.remove(); }, 1800);
+  }
+
+  // ---------- calls and profile ----------
+  function renderCalls() {
+    var box = $('calls-list'); box.textContent = '';
+    if (!state.calls.length) { box.appendChild(h('p', { class: 'sub', text: 'No matches yet. Swipe right on someone who shares two of your skills.' })); return; }
+    var all = COMPANIES.concat(PEOPLE);
+    state.calls.forEach(function (c) {
+      var p = all.filter(function (x) { return x.id === c.id; })[0]; if (!p) return;
+      box.appendChild(h('div', { class: 'call' }, [
+        h('div', { class: 'top' }, [avatar(p.name, p.id), h('div', {}, [h('b', { text: p.name }), h('small', { text: p.title })])]),
+        h('div', { class: 'when', text: c.ts ? fmt(c.ts) + ' · 20 min' : 'Matched, no time picked yet' }),
+        h('div', { class: 'links' }, (c.ts ? calLinks(p, c.ts) : []).concat([h('button', { type: 'button', text: c.ts ? 'Change time' : 'Pick a time', on: { click: function () { match(p); } } })]))
+      ]));
+    });
+  }
+  function renderProfile() {
+    var box = $('me'); box.textContent = '';
+    box.appendChild(h('div', { class: 'top', style: 'display:flex;gap:12px;align-items:center' }, [avatar(state.me.name, 'me'), h('div', {}, [h('b', { text: state.me.name }), h('p', { text: (state.side === 'company' ? 'Hiring. ' : 'Looking. ') + state.me.title })])]));
+    box.appendChild(h('div', { class: 'chips', style: 'margin:12px 0 16px' }, state.me.skills.map(function (s) { return h('span', { class: 'chip', text: SKILLS[s] }); })));
+    box.appendChild(h('button', { class: 'ghost', type: 'button', text: 'Start over (switch side or edit profile)', on: { click: function () {
+      state = {}; persist(); draft = { side: 'seeker', skills: DEFAULTS.seeker.skills.slice() }; delete $('f-name').dataset.touched; delete $('f-title').dataset.touched; render();
+    } } }));
+  }
+
+  // ---------- shell ----------
+  function render() {
+    var ready = !!state.me;
+    $('onboard').hidden = ready; $('nav').hidden = !ready;
+    ['discover', 'calls', 'profile'].forEach(function (v) { $(v).hidden = !ready || view !== v; });
+    $('pill').textContent = ready ? (state.side === 'company' ? 'Hiring' : 'Looking') + ' · demo profiles' : 'Demo, fictional profiles';
+    if (!ready) { renderOnboard(); return; }
+    Array.prototype.forEach.call($('nav').children, function (b) { if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    $('count').hidden = !state.calls.length; $('count').textContent = state.calls.length;
+    if (view === 'discover') renderDeck(); if (view === 'calls') renderCalls(); if (view === 'profile') renderProfile();
+  }
+  Array.prototype.forEach.call($('nav').children, function (b) { b.addEventListener('click', function () { view = b.dataset.view; render(); }); });
+  render();
 })();
 </script>
 </body>
