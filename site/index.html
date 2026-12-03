@@ -124,7 +124,8 @@
   .photo-row { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
   .photo-row img { width: 56px; height: 56px; border-radius: 16px; object-fit: cover; }
   img.avatar { object-fit: cover; padding: 0; }
-  .cover { display: block; width: calc(100% + 40px); margin: -20px -20px 16px; height: 46%; object-fit: cover; pointer-events: none; }
+  .cover.art svg { width: 100%; height: 100%; display: block; }
+  .cover { display: block; width: calc(100% + 40px); margin: -20px -20px 14px; height: 42%; flex: none; object-fit: cover; pointer-events: none; }
   .toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); background: #0d131d; border: 1px solid var(--line); color: var(--text); padding: 10px 16px; border-radius: 999px; font-size: 14px; z-index: 9; white-space: nowrap; }
 </style>
 </head>
@@ -272,6 +273,32 @@
   }
   function initials(name) { return name.split(/\s+/).map(function (w) { return w.charAt(0); }).join('').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || '?'; }
   var GRADS = ['#ff9900,#ffd08a', '#00c2d1,#7df0e0', '#ffb84d,#ff7a59', '#8fd3ff,#00a1c9', '#ffd08a,#ff9900', '#7df0e0,#2bd98e'];
+  // Illustrated avatar for profiles without a photo. Drawn from the profile id, so it is stable.
+  function person(seed) {
+    var n = 7, i; for (i = 0; i < seed.length; i++) n = (n * 31 + seed.charCodeAt(i)) >>> 0;
+    n = Math.imul(n ^ (n >>> 3), 2246822519) >>> 0; n = Math.imul(n ^ (n >>> 13), 3266489917) >>> 0; n = (n ^ (n >>> 16)) >>> 0;
+    var skin = ['#f6d3b3', '#e8b98f', '#c98d62', '#9a623c', '#6e4326'][n % 5];
+    var hi = (n >>> 3) % 5; if (n % 5 >= 2 && hi >= 2) hi = hi % 2;
+    var hair = ['#1f1a17', '#4a2f1d', '#8a5a2b', '#d0a85c', '#5b5b66'][hi];
+    var shirt = ['#ff9900', '#00c2d1', '#2bd98e', '#ffd08a', '#8fd3ff'][(n >>> 6) % 5];
+    var bg = [['#33435c', '#1b2535'], ['#3a3350', '#1d1b2e'], ['#24424a', '#15242b'], ['#4a3a2a', '#261c14']][(n >>> 9) % 4];
+    var styles = [
+      '<path d="M144 122c0-50 26-76 56-76s56 26 56 76c-12-24-28-36-56-36s-44 12-56 36z" fill="HAIR"/>',
+      '<path d="M134 204c-10-62-4-160 66-160s76 98 66 160c-6-36-8-66-16-88-18 10-82 10-100 0-8 22-10 52-16 88z" fill="HAIR"/>',
+      '<circle cx="200" cy="50" r="24" fill="HAIR"/><path d="M144 120c0-46 26-70 56-70s56 24 56 70c-12-22-28-32-56-32s-44 10-56 32z" fill="HAIR"/>',
+      '<path d="M142 126c-6-54 24-82 58-82s64 28 58 82c-8-30-22-44-44-48-24 12-52 14-72 48z" fill="HAIR"/>'
+    ];
+    return '<svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs><linearGradient id="bg' + n + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + bg[0] + '"/><stop offset="1" stop-color="' + bg[1] + '"/></linearGradient></defs>' +
+      '<rect width="400" height="240" fill="url(#bg' + n + ')"/><circle cx="330" cy="40" r="70" fill="#ffffff" opacity=".05"/><circle cx="60" cy="210" r="90" fill="#ffffff" opacity=".04"/>' +
+      '<path d="M84 240c0-46 52-66 116-66s116 20 116 66z" fill="' + shirt + '"/>' +
+      '<rect x="182" y="150" width="36" height="40" rx="14" fill="' + skin + '"/>' +
+      '<circle cx="200" cy="116" r="56" fill="' + skin + '"/>' +
+      styles[(n >>> 12) % 4].replace(/HAIR/g, hair) +
+      '<circle cx="181" cy="116" r="4.500" fill="#1b1b1b"/><circle cx="219" cy="116" r="4.500" fill="#1b1b1b"/>' +
+      '<path d="M184 138q16 13 32 0" stroke="#1b1b1b" stroke-width="4" fill="none" stroke-linecap="round"/></svg>';
+  }
+  function art(id) { var d = h('div', { class: 'cover art', 'aria-hidden': 'true' }); d.innerHTML = person(String(id)); return d; }
   function okPhoto(p) { return typeof p === 'string' && p.length < 90000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(p); }
   function avatar(name, seed, photo) {
     if (okPhoto(photo)) return h('img', { class: 'avatar', src: photo, alt: '', draggable: 'false' });
@@ -333,8 +360,8 @@
     var hits = common(p);
     var el = h('article', { class: 'card' + (back ? ' back' : ''), 'aria-label': p.name + ', ' + p.title }, [
       h('div', { class: 'stamp y', text: 'YES' }), h('div', { class: 'stamp n', text: 'PASS' }),
-      okPhoto(p.photo) ? h('img', { class: 'cover', src: p.photo, alt: 'Photo of ' + p.name, draggable: 'false' }) : null,
-      h('div', { class: 'top' }, [okPhoto(p.photo) ? null : avatar(p.name, p.id), h('div', {}, [h('h2', { text: p.name }), h('div', { class: 'where', text: p.where || (p.side === 'company' ? 'Company' : 'Candidate') })]), h('div', { class: 'tag' + (p.real ? ' live' : ''), text: p.real ? 'Here now' : 'Sample' })]),
+      okPhoto(p.photo) ? h('img', { class: 'cover', src: p.photo, alt: 'Photo of ' + p.name, draggable: 'false' }) : art(p.id),
+      h('div', { class: 'top' }, [null, h('div', {}, [h('h2', { text: p.name }), h('div', { class: 'where', text: p.where || (p.side === 'company' ? 'Company' : 'Candidate') })]), h('div', { class: 'tag' + (p.real ? ' live' : ''), text: p.real ? 'Here now' : 'Sample' })]),
       h('div', { class: 'title', text: p.title }),
       h('p', { class: 'pitch', text: p.pitch || '' }),
       h('div', { class: 'chips' }, p.skills.map(function (s) { return h('span', { class: 'chip' + (hits.indexOf(s) !== -1 ? ' hit' : ''), text: SKILLS[s] }); })),
