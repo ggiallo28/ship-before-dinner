@@ -1,2 +1,3 @@
 .live-url
 *.zip
+__pycache__/

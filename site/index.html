@@ -117,6 +117,14 @@
   .confetti i { position: absolute; top: -12px; width: 9px; height: 14px; border-radius: 2px; animation: fall 1.6s ease-in forwards; }
   @keyframes fall { to { transform: translateY(105vh) rotate(540deg); opacity: .9; } }
   @media (prefers-reduced-motion: reduce) { .confetti { display: none; } .card { transition: none; } }
+  .tag { margin-left: auto; align-self: flex-start; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
+  .tag.live { color: var(--yes); border-color: var(--yes); }
+  .contact { font-size: 14px; margin: 0 0 10px; color: var(--muted); word-break: break-all; }
+  .contact a { color: var(--teal); }
+  .photo-row { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+  .photo-row img { width: 56px; height: 56px; border-radius: 16px; object-fit: cover; }
+  img.avatar { object-fit: cover; padding: 0; }
+  .cover { display: block; width: calc(100% + 40px); margin: -20px -20px 16px; height: 46%; object-fit: cover; pointer-events: none; }
   .toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); background: #0d131d; border: 1px solid var(--line); color: var(--text); padding: 10px 16px; border-radius: 999px; font-size: 14px; z-index: 9; white-space: nowrap; }
 </style>
 </head>
@@ -139,6 +147,12 @@
     <input type="text" id="f-name" maxlength="40" autocomplete="off">
     <label for="f-title" id="l-title">What you do</label>
     <input type="text" id="f-title" maxlength="60" autocomplete="off">
+    <label for="f-pitch">One line pitch (optional)</label>
+    <input type="text" id="f-pitch" maxlength="140" autocomplete="off">
+    <label for="f-contact">Email or LinkedIn link, shown only to your matches</label>
+    <input type="text" id="f-contact" maxlength="80" autocomplete="off" autocapitalize="off">
+    <div class="photo-row"><img id="f-preview" alt="" hidden><button type="button" class="ghost" id="f-photo-btn">Add a photo (optional)</button></div>
+    <input type="file" id="f-photo" accept="image/*" hidden>
     <label id="l-skills">Your skills (pick 2 to 5)</label>
     <div class="chips" id="f-skills"></div>
     <button class="cta" id="start" type="button">Start swiping</button>
@@ -209,6 +223,39 @@
   var state = load();
   var draft = { side: 'seeker', skills: DEFAULTS.seeker.skills.slice() };
   var view = 'discover';
+  var API = null, real = [], liveCount = 0, dragging = false;
+  function rnd(n) { var s = '', a = 'abcdefghijklmnopqrstuvwxyz0123456789', b = new Uint8Array(n); crypto.getRandomValues(b); for (var i = 0; i < n; i++) s += a[b[i] % 36]; return s; }
+  function api(method, body) {
+    if (!API) return Promise.reject(new Error('no api'));
+    var url = API, opt = {};
+    if (method === 'GET') url += '?' + new URLSearchParams(body).toString();
+    else opt = { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) };
+    return fetch(url, opt).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
+  }
+  function creds(extra) { var o = { id: state.me.id, tok: state.me.tok }, k; for (k in (extra || {})) o[k] = extra[k]; return o; }
+  function join() {
+    if (!API || !state.me) return;
+    api('POST', creds({ action: 'join', side: state.side, name: state.me.name, title: state.me.title, pitch: state.me.pitch || '', contact: state.me.contact || '', photo: state.me.photo || '', skills: state.me.skills })).then(sync).catch(function () {});
+  }
+  function addMatch(o, slot) {
+    o.real = true; state.people = state.people || {}; state.people[o.id] = o;
+    var c = state.calls.filter(function (x) { return x.id === o.id; })[0];
+    if (!c) { state.calls.unshift({ id: o.id, ts: slot || null }); persist(); return true; }
+    if (slot && c.ts !== slot) c.ts = slot;
+    persist(); return false;
+  }
+  function contactEl(p) {
+    if (!p.contact) return null;
+    var c = p.contact, a;
+    if (/^https?:\/\//i.test(c)) a = h('a', { href: c, target: '_blank', rel: 'noopener', text: c });
+    else if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c)) a = h('a', { href: 'mailto:' + c, text: c });
+    else a = h('span', { text: c });
+    return h('div', { class: 'contact' }, [document.createTextNode('Contact: '), a]);
+  }
+  function pill(ready) {
+    var live = API ? 'Live · ' + liveCount + (liveCount === 1 ? ' person' : ' people') : 'Demo profiles';
+    $('pill').textContent = ready ? (state.side === 'company' ? 'Hiring' : 'Looking') + ' · ' + live : live;
+  }
   var $ = function (id) { return document.getElementById(id); };
 
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
@@ -225,11 +272,13 @@
   }
   function initials(name) { return name.split(/\s+/).map(function (w) { return w.charAt(0); }).join('').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || '?'; }
   var GRADS = ['#ff9900,#ffd08a', '#00c2d1,#7df0e0', '#ffb84d,#ff7a59', '#8fd3ff,#00a1c9', '#ffd08a,#ff9900', '#7df0e0,#2bd98e'];
-  function avatar(name, seed) {
+  function okPhoto(p) { return typeof p === 'string' && p.length < 90000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(p); }
+  function avatar(name, seed, photo) {
+    if (okPhoto(photo)) return h('img', { class: 'avatar', src: photo, alt: '', draggable: 'false' });
     var n = 0, s = seed || name, i; for (i = 0; i < s.length; i++) n += s.charCodeAt(i);
     return h('div', { class: 'avatar', style: 'background:linear-gradient(135deg,' + GRADS[n % GRADS.length] + ')', 'aria-hidden': 'true', text: initials(name) });
   }
-  function pool() { return state.side === 'company' ? PEOPLE : COMPANIES; }
+  function pool() { return real.concat(state.side === 'company' ? PEOPLE : COMPANIES); }
   function common(p) { return p.skills.filter(function (s) { return state.me.skills.indexOf(s) !== -1; }); }
   function queue() { return pool().filter(function (p) { return !state.seen[p.id]; }); }
 
@@ -258,8 +307,25 @@
   $('side-company').addEventListener('click', function () { setSide('company'); });
   ['f-name', 'f-title'].forEach(function (id) { $(id).addEventListener('input', function () { $(id).dataset.touched = '1'; $('start').disabled = draft.skills.length < 2 || !$('f-name').value.trim(); }); });
   $('start').addEventListener('click', function () {
-    state = { side: draft.side, me: { name: $('f-name').value.trim().slice(0, 40), title: $('f-title').value.trim().slice(0, 60), skills: draft.skills.slice() }, seen: {}, calls: [] };
-    persist(); view = 'discover'; render();
+    state = { side: draft.side, me: { id: rnd(16), tok: rnd(24), name: $('f-name').value.trim().slice(0, 40), title: $('f-title').value.trim().slice(0, 60), pitch: $('f-pitch').value.trim().slice(0, 140), contact: $('f-contact').value.trim().slice(0, 80), photo: draft.photo || '', skills: draft.skills.slice() }, seen: {}, calls: [], people: {} };
+    persist(); view = 'discover'; render(); join();
+  });
+
+  $('f-photo-btn').addEventListener('click', function () { $('f-photo').click(); });
+  $('f-photo').addEventListener('change', function (e) {
+    var file = e.target.files[0]; e.target.value = ''; if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var side = Math.min(img.width, img.height), c = document.createElement('canvas'); c.width = c.height = 360;
+        c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 360, 360);
+        draft.photo = c.toDataURL('image/jpeg', 0.7);
+        $('f-preview').src = draft.photo; $('f-preview').hidden = false; $('f-photo-btn').textContent = 'Change photo';
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
   });
 
   // ---------- deck ----------
@@ -267,11 +333,12 @@
     var hits = common(p);
     var el = h('article', { class: 'card' + (back ? ' back' : ''), 'aria-label': p.name + ', ' + p.title }, [
       h('div', { class: 'stamp y', text: 'YES' }), h('div', { class: 'stamp n', text: 'PASS' }),
-      h('div', { class: 'top' }, [avatar(p.name, p.id), h('div', {}, [h('h2', { text: p.name }), h('div', { class: 'where', text: p.where })])]),
+      okPhoto(p.photo) ? h('img', { class: 'cover', src: p.photo, alt: 'Photo of ' + p.name, draggable: 'false' }) : null,
+      h('div', { class: 'top' }, [okPhoto(p.photo) ? null : avatar(p.name, p.id), h('div', {}, [h('h2', { text: p.name }), h('div', { class: 'where', text: p.where || (p.side === 'company' ? 'Company' : 'Candidate') })]), h('div', { class: 'tag' + (p.real ? ' live' : ''), text: p.real ? 'Here now' : 'Sample' })]),
       h('div', { class: 'title', text: p.title }),
-      h('p', { class: 'pitch', text: p.pitch }),
+      h('p', { class: 'pitch', text: p.pitch || '' }),
       h('div', { class: 'chips' }, p.skills.map(function (s) { return h('span', { class: 'chip' + (hits.indexOf(s) !== -1 ? ' hit' : ''), text: SKILLS[s] }); })),
-      h('div', { class: 'fit' }, [h('span', { text: hits.length + ' of ' + p.skills.length + ' skills in common' }), h('div', { class: 'bar' }, [h('i', { style: 'width:' + Math.round(hits.length / p.skills.length * 100) + '%' })])])
+      h('div', { class: 'fit' }, [h('span', { text: hits.length + ' of ' + p.skills.length + ' skills in common' }), h('div', { class: 'bar' }, [h('i', { style: 'width:' + (p.skills.length ? Math.round(hits.length / p.skills.length * 100) : 0) + '%' })])])
     ]);
     return el;
   }
@@ -291,14 +358,14 @@
   }
   function drag(el, p) {
     var sx = 0, dx = 0, on = false, y = el.querySelector('.stamp.y'), n = el.querySelector('.stamp.n');
-    el.addEventListener('pointerdown', function (e) { if (busy) return; on = true; sx = e.clientX; dx = 0; el.style.transition = 'none'; try { el.setPointerCapture(e.pointerId); } catch (x) {} });
+    el.addEventListener('pointerdown', function (e) { if (busy) return; on = true; dragging = true; sx = e.clientX; dx = 0; el.style.transition = 'none'; try { el.setPointerCapture(e.pointerId); } catch (x) {} });
     el.addEventListener('pointermove', function (e) {
       if (!on) return; dx = e.clientX - sx;
       el.style.transform = 'translateX(' + dx + 'px) rotate(' + (dx / 18) + 'deg)';
       y.style.opacity = Math.max(0, Math.min(1, dx / 90)); n.style.opacity = Math.max(0, Math.min(1, -dx / 90));
     });
     function end() {
-      if (!on) return; on = false; el.style.transition = '';
+      if (!on) return; on = false; dragging = false; el.style.transition = '';
       if (Math.abs(dx) > 90) decide(dx > 0); else { el.style.transform = ''; y.style.opacity = 0; n.style.opacity = 0; }
     }
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
@@ -313,7 +380,13 @@
     setTimeout(function () {
       busy = false; state.seen[p.id] = yes ? 'y' : 'n'; persist(); renderDeck();
       // The other side says yes when at least two skills overlap.
-      if (yes && common(p).length >= 2) match(p);
+      if (p.real) {
+        api('POST', creds({ action: 'swipe', to: p.id, yes: yes })).then(function (d) {
+          if (d.match) { addMatch(d.match, null); match(d.match); }
+          else if (yes) toast('Saved. If they say yes too, you both get the match.');
+        }).catch(function () { if (yes) toast('Could not reach the server.'); });
+      }
+      else if (yes && common(p).length >= 2) match(p);
       else if (yes) toast('Saved. No mutual yes this time.');
     }, 240);
   }
@@ -338,9 +411,9 @@
   function match(p) {
     var ov = $('overlay'), hits = common(p); ov.textContent = '';
     var sheet = h('div', { class: 'sheet' }, [
-      h('div', { class: 'pair' }, [avatar(state.me.name, 'me'), avatar(p.name, p.id)]),
+      h('div', { class: 'pair' }, [avatar(state.me.name, 'me', state.me.photo), avatar(p.name, p.id, p.photo)]),
       h('div', { class: 'match-title', text: "It's a match" }),
-      h('p', { text: 'You and ' + p.name + ' both said yes. You have this in common:' }),
+      h('p', { text: 'You and ' + p.name + ' both said yes.' + (hits.length ? ' You have this in common:' : '') }),
       h('div', { class: 'chips' }, hits.map(function (s) { return h('span', { class: 'chip', text: SKILLS[s] }); })),
       h('p', { text: 'Pick a time for a 20 minute intro call:' }),
       h('div', { class: 'slots' }, slots().map(function (ts) {
@@ -354,11 +427,13 @@
   function book(p, ts) {
     state.calls = state.calls.filter(function (c) { return c.id !== p.id; });
     state.calls.unshift({ id: p.id, ts: ts }); persist();
+    if (p.real && ts !== null) api('POST', creds({ action: 'slot', to: p.id, slot: ts })).catch(function () {});
     var ov = $('overlay');
     if (ts === null) { ov.hidden = true; render(); return; }
     ov.textContent = '';
     ov.appendChild(h('div', { class: 'sheet' }, [
       h('div', { class: 'booked' }, [h('b', { text: 'Intro call booked' }), document.createTextNode(p.name + ', ' + fmt(ts))]),
+      contactEl(p),
       h('div', { class: 'links', style: 'justify-content:center;margin-bottom:18px' }, calLinks(p, ts)),
       h('button', { class: 'cta', type: 'button', text: 'Keep swiping', on: { click: function () { ov.hidden = true; render(); } } })
     ]));
@@ -392,22 +467,25 @@
   function renderCalls() {
     var box = $('calls-list'); box.textContent = '';
     if (!state.calls.length) { box.appendChild(h('p', { class: 'sub', text: 'No matches yet. Swipe right on someone who shares two of your skills.' })); return; }
-    var all = COMPANIES.concat(PEOPLE);
+    var all = COMPANIES.concat(PEOPLE), k;
+    for (k in (state.people || {})) all.push(state.people[k]);
     state.calls.forEach(function (c) {
       var p = all.filter(function (x) { return x.id === c.id; })[0]; if (!p) return;
       box.appendChild(h('div', { class: 'call' }, [
-        h('div', { class: 'top' }, [avatar(p.name, p.id), h('div', {}, [h('b', { text: p.name }), h('small', { text: p.title })])]),
+        h('div', { class: 'top' }, [avatar(p.name, p.id, p.photo), h('div', {}, [h('b', { text: p.name }), h('small', { text: p.title })])]),
         h('div', { class: 'when', text: c.ts ? fmt(c.ts) + ' · 20 min' : 'Matched, no time picked yet' }),
+        contactEl(p),
         h('div', { class: 'links' }, (c.ts ? calLinks(p, c.ts) : []).concat([h('button', { type: 'button', text: c.ts ? 'Change time' : 'Pick a time', on: { click: function () { match(p); } } })]))
       ]));
     });
   }
   function renderProfile() {
     var box = $('me'); box.textContent = '';
-    box.appendChild(h('div', { class: 'top', style: 'display:flex;gap:12px;align-items:center' }, [avatar(state.me.name, 'me'), h('div', {}, [h('b', { text: state.me.name }), h('p', { text: (state.side === 'company' ? 'Hiring. ' : 'Looking. ') + state.me.title })])]));
+    box.appendChild(h('div', { class: 'top', style: 'display:flex;gap:12px;align-items:center' }, [avatar(state.me.name, 'me', state.me.photo), h('div', {}, [h('b', { text: state.me.name }), h('p', { text: (state.side === 'company' ? 'Hiring. ' : 'Looking. ') + state.me.title })])]));
     box.appendChild(h('div', { class: 'chips', style: 'margin:12px 0 16px' }, state.me.skills.map(function (s) { return h('span', { class: 'chip', text: SKILLS[s] }); })));
-    box.appendChild(h('button', { class: 'ghost', type: 'button', text: 'Start over (switch side or edit profile)', on: { click: function () {
-      state = {}; persist(); draft = { side: 'seeker', skills: DEFAULTS.seeker.skills.slice() }; delete $('f-name').dataset.touched; delete $('f-title').dataset.touched; render();
+    box.appendChild(h('button', { class: 'ghost', type: 'button', text: 'Start over (deletes your profile)', on: { click: function () {
+      if (API && state.me && state.me.id) api('POST', creds({ action: 'leave' })).catch(function () {});
+      real = []; state = {}; persist(); draft = { side: 'seeker', skills: DEFAULTS.seeker.skills.slice() }; delete $('f-name').dataset.touched; delete $('f-title').dataset.touched; render();
     } } }));
   }
 
@@ -416,14 +494,42 @@
     var ready = !!state.me;
     $('onboard').hidden = ready; $('nav').hidden = !ready;
     ['discover', 'calls', 'profile'].forEach(function (v) { $(v).hidden = !ready || view !== v; });
-    $('pill').textContent = ready ? (state.side === 'company' ? 'Hiring' : 'Looking') + ' · demo profiles' : 'Demo, fictional profiles';
+    pill(ready);
     if (!ready) { renderOnboard(); return; }
     Array.prototype.forEach.call($('nav').children, function (b) { if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     $('count').hidden = !state.calls.length; $('count').textContent = state.calls.length;
     if (view === 'discover') renderDeck(); if (view === 'calls') renderCalls(); if (view === 'profile') renderProfile();
   }
   Array.prototype.forEach.call($('nav').children, function (b) { b.addEventListener('click', function () { view = b.dataset.view; render(); }); });
+  function sync() {
+    if (!API || !state.me || !state.me.id) return;
+    api('GET', creds({ action: 'deck' })).then(function (d) {
+      var ids = function () { return queue().map(function (p) { return p.id; }).join(); }, before = ids();
+      real = (d.profiles || []).map(function (p) { p.real = true; return p; });
+      liveCount = d.count || 0; pill(true);
+      if (view === 'discover' && !busy && !dragging && $('overlay').hidden && ids() !== before) renderDeck();
+    }).catch(function () {});
+    api('GET', creds({ action: 'matches' })).then(function (d) {
+      var fresh = null;
+      (d.matches || []).forEach(function (m) {
+        if (!addMatch(m.other, m.slot)) return;
+        if (m.slot) toast(m.other.name + ' matched and picked a time. See Calls.'); else fresh = m.other;
+      });
+      if (fresh && $('overlay').hidden) match(fresh);
+      $('count').hidden = !state.calls.length; $('count').textContent = state.calls.length;
+      if (view === 'calls') renderCalls();
+    }).catch(function () {});
+  }
   render();
+  fetch('config.json', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('no config'); return r.json(); }).then(function (c) {
+    if (!c.api) return;
+    API = c.api;
+    return api('GET', { action: 'ping' }).then(function () {
+      if (state.me && !state.me.id) { state.me.id = rnd(16); state.me.tok = rnd(24); state.people = {}; persist(); }
+      render(); if (state.me) join();
+      setInterval(sync, 6000);
+    });
+  }).catch(function () { API = null; });
 })();
 </script>
 </body>
