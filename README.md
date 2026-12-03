@@ -2,7 +2,7 @@
 
 **Ship a live web app on AWS Amplify from your phone. No laptop, no local setup.**
 
-Live app: __LIVE_URL__
+Live app: https://main.d1i931oyocfeie.amplifyapp.com
 
 Built in 60 minutes at the AWS re:Invent 2026 attendee hackathon "Ship it before dinner", entirely from a phone: AWS CloudShell as the terminal, an AI assistant for the code, AWS Amplify Hosting for the deploy.
 
